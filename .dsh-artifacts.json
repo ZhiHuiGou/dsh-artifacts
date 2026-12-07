@@ -31,8 +31,8 @@
       "kind": "html",
       "description": "影集：静态页面，数据保存在本机。",
       "createdAt": "2026-12-07T16:28:50Z",
-      "updatedAt": "2026-12-07T16:37:58Z",
-      "rev": 6,
+      "updatedAt": "2026-12-07T16:39:53Z",
+      "rev": 7,
       "files": [
         "index.html"
       ]
