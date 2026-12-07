@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<meta name="robots" content="noindex, nofollow">
+<title>影集</title>
+<style>
+  :root{
+    --bg:#0b0c10; --panel:#14161c; --line:#23262f; --text:#eef1f6; --muted:#8b93a4;
+    --accent:#6ea8fe; --danger:#f06a6a; --gold:#f2c14e;
+  }
+  @media (prefers-color-scheme: light){
+    :root{--bg:#f6f7fa;--panel:#fff;--line:#e4e8f0;--text:#11141b;--muted:#6b7383;--accent:#2563eb;--danger:#d64545;--gold:#d79b12}
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;
+    padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 92px);
+    -webkit-user-select:none;user-select:none}
+  header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+  h1{font-size:24px;margin:0;letter-spacing:-.4px}
+  .stats{color:var(--muted);font-size:12px;text-align:right;line-height:1.4}
+  .chips{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--line);
+    background:transparent;color:var(--muted);font-size:13px}
+  .chip.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .cell{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--panel)}
+  .cell img{width:100%;height:100%;object-fit:cover;display:block}
+  .cell .fav{position:absolute;top:5px;right:5px;font-size:12px;color:var(--gold);
+    text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:64px 20px;font-size:14px;line-height:1.8}
+  .empty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+  .bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;
+    padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:var(--bg);
+    border-top:1px solid var(--line)}
+  .bar button{flex:1;padding:13px;border:0;border-radius:14px;font:inherit;font-weight:600}
+  .primary{background:var(--accent);color:#fff}
+  .ghost{flex:0 0 auto !important;padding:13px 16px !important;background:var(--panel);color:var(--muted);
+    border:1px solid var(--line) !important;font-weight:500 !important}
+  .viewer{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:20}
+  .viewer.on{display:flex}
+  .viewer .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+  .viewer img{max-width:100%;max-height:100%;object-fit:contain}
+  .viewer .top{display:flex;justify-content:space-between;align-items:center;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;color:#fff}
+  .viewer .top .meta{font-size:12px;color:#9aa3b2}
+  .viewer .close{border:0;background:rgba(255,255,255,.12);color:#fff;width:34px;height:34px;
+    border-radius:50%;font-size:18px;line-height:1}
+  .viewer .actions{display:flex;gap:10px;padding:8px 14px calc(env(safe-area-inset-bottom) + 14px)}
+  .viewer .actions button{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.08);color:#fff;font:inherit}
+  .viewer .actions .danger{color:#ff8b8b;border-color:rgba(255,120,120,.35)}
+  .sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);
+    border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:8px 10px calc(env(safe-area-inset-bottom) + 10px);
+    display:none;flex-direction:column;gap:6px;z-index:30;transform:translateY(8px);opacity:0;transition:.18s}
+  .sheet.on{display:flex;transform:translateY(0);opacity:1}
+  .sheet button{padding:15px;border:0;border-radius:12px;background:transparent;color:var(--text);font:inherit;font-size:15px}
+  .sheet button:active{background:var(--bg)}
+  .sheet .muted-row{color:var(--muted);font-size:14px}
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translate(-50%,10px);
+    background:rgba(20,22,28,.95);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.2s;max-width:88vw;text-align:center;z-index:40}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .busy{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;
+    align-items:center;justify-content:center;z-index:50;color:#fff;font-size:14px;text-align:center}
+  .busy.on{display:flex}
+  .spin{width:34px;height:34px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;
+    border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>影集</h1>
+      <div class="stats" id="stats">—</div>
+    </div>
+  </header>
+
+  <div class="chips">
+    <button class="chip on" data-filter="all">全部</button>
+    <button class="chip" data-filter="fav">收藏</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="bar">
+    <button class="primary" id="import">导入照片</button>
+    <button class="ghost" id="more">⋯</button>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <button data-act="backup">备份到文件</button>
+    <button data-act="restore">从备份恢复</button>
+    <button data-act="cancel" class="muted-row">取消</button>
+  </div>
+
+  <input id="picker" type="file" accept="image/*" multiple hidden>
+  <input id="restore" type="file" accept="application/json,.json" hidden>
+
+  <div class="viewer" id="viewer">
+    <div class="top">
+      <div class="meta" id="vmeta"></div>
+      <button class="close" id="vclose">✕</button>
+    </div>
+    <div class="stage"><img id="vimg" alt=""></div>
+    <div class="actions">
+      <button id="vfav">收藏</button>
+      <button class="danger" id="vdel">删除</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="busy" id="busy"><div><div class="spin"></div><div id="busytext">处理中…</div></div></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DB_NAME = 'album';
+  var STORE = 'photos';
+  var MAX_EDGE = 2400;
+  var THUMB_EDGE = 420;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var dbPromise = null;
+
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          var store = db.createObjectStore(STORE, { keyPath: 'id' });
+          store.createIndex('createdAt', 'createdAt');
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+    return dbPromise;
+  }
+
+  function getAll() {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var req = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function put(record) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var t = db.transaction(STORE, 'readwrite');
+        t.objectStore(STORE).put(record);
+        t.oncomplete = resolve;
+        t.onerror = function () { reject(t.error); };
+      });
+    });
+  }
+
+  function del(id) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var t = db.transaction(STORE, 'readwrite');
+        t.objectStore(STORE).delete(id);
+        t.oncomplete = resolve;
+        t.onerror = function () { reject(t.error); };
+      });
+    });
+  }
+
+  function toast(text) {
+    var el = $('toast');
+    el.textContent = text;
+    el.classList.add('on');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { el.classList.remove('on'); }, 2200);
+  }
+
+  function busy(on, text) {
+    $('busytext').textContent = text || '处理中…';
+    $('busy').classList.toggle('on', !!on);
+  }
+
+  function readAsImage(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file).catch(function () { return viaImg(file); });
+    }
+    return viaImg(file);
+  }
+
+  function viaImg(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode failed')); };
+      img.src = url;
+    });
+  }
+
+  function shrink(source, maxEdge, quality) {
+    var w = source.width;
+    var h = source.height;
+    if (!w || !h) throw new Error('empty image');
+    var scale = Math.min(1, maxEdge / Math.max(w, h));
+    var cw = Math.max(1, Math.round(w * scale));
+    var ch = Math.max(1, Math.round(h * scale));
+    var canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(source, 0, 0, cw, ch);
+    return new Promise(function (resolve) {
+      canvas.toBlob(function (blob) { resolve(blob); }, 'image/jpeg', quality);
+    });
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  var urls = [];
+  function trackUrl(url) { urls.push(url); return url; }
+  function releaseUrls() {
+    urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+    urls = [];
+  }
+
+  var state = { filter: 'all', items: [], estimate: '' };
+
+  function fmtBytes(n) {
+    if (!n) return '0 B';
+    var units = ['B', 'KB', 'MB', 'GB'];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return n.toFixed(n >= 10 || i === 0 ? 0 : 1) + ' ' + units[i];
+  }
+
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    var p = function (x) { return (x < 10 ? '0' : '') + x; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function updateStats() {
+    var total = 0;
+    state.items.forEach(function (item) { total += (item.size || 0); });
+    var parts = [state.items.length + ' 张', '照片 ' + fmtBytes(total)];
+    if (state.estimate) parts.push('可用 ' + state.estimate);
+    $('stats').textContent = parts.join(' · ');
+  }
+
+  function render() {
+    var grid = $('grid');
+    releaseUrls();
+    grid.innerHTML = '';
+    var list = state.items.slice().sort(function (a, b) { return b.createdAt.localeCompare(a.createdAt); });
+    if (state.filter === 'fav') list = list.filter(function (i) { return i.favorite; });
+
+    if (!list.length) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.innerHTML = state.items.length
+        ? '<b>还没有收藏</b>点开照片后按「收藏」'
+        : '<b>影集还是空的</b>点下面的「导入照片」，从相册里挑几张';
+      grid.appendChild(empty);
+    } else {
+      list.forEach(function (item) {
+        var cell = document.createElement('div');
+        cell.className = 'cell';
+        var img = document.createElement('img');
+        img.loading = 'lazy';
+        img.src = trackUrl(URL.createObjectURL(item.thumb || item.blob));
+        img.alt = item.name || '';
+        cell.appendChild(img);
+        if (item.favorite) {
+          var fav = document.createElement('div');
+          fav.className = 'fav';
+          fav.textContent = '★';
+          cell.appendChild(fav);
+        }
+        cell.addEventListener('click', function () { openViewer(item.id); });
+        grid.appendChild(cell);
+      });
+    }
+    updateStats();
+  }
+
+  var viewer = { id: null };
+
+  function openViewer(id) {
+    var item = state.items.filter(function (i) { return i.id === id; })[0];
+    if (!item) return;
+    viewer.id = id;
+    var url = URL.createObjectURL(item.blob);
+    var img = $('vimg');
+    img.onload = function () { URL.revokeObjectURL(url); };
+    img.src = url;
+    $('vmeta').textContent = fmtDate(item.createdAt) + ' · ' + fmtBytes(item.size);
+    $('vfav').textContent = item.favorite ? '★ 已收藏' : '☆ 收藏';
+    $('viewer').classList.add('on');
+  }
+
+  function closeViewer() {
+    $('viewer').classList.remove('on');
+    $('vimg').removeAttribute('src');
+    viewer.id = null;
+  }
+
+  function currentItem() {
+    return state.items.filter(function (i) { return i.id === viewer.id; })[0];
+  }
+
+  function refresh() {
+    return getAll().then(function (items) {
+      state.items = items;
+      render();
+    });
+  }
+
+  function estimate() {
+    if (!navigator.storage || !navigator.storage.estimate) return Promise.resolve();
+    return navigator.storage.estimate().then(function (e) {
+      if (e && e.quota) state.estimate = fmtBytes(Math.max(0, e.quota - e.usage));
+      updateStats();
+    }).catch(function () {});
+  }
+
+  function importFiles(files) {
+    var list = Array.prototype.slice.call(files || []).filter(function (f) {
+      return f.type.indexOf('image/') === 0;
+    });
+    if (!list.length) { toast('没有可导入的图片'); return; }
+    busy(true, '准备中…');
+    var done = 0;
+    var failed = 0;
+
+    function next(i) {
+      if (i >= list.length) {
+        busy(false);
+        return refresh().then(estimate).then(function () {
+          var msg = '已导入 ' + done + ' 张';
+          if (failed) msg += '，' + failed + ' 张失败';
+          toast(msg);
+        });
+      }
+      busy(true, '正在处理 ' + (i + 1) + '/' + list.length);
+      var file = list[i];
+      readAsImage(file).then(function (source) {
+        return Promise.all([shrink(source, MAX_EDGE, 0.86), shrink(source, THUMB_EDGE, 0.7)]);
+      }).then(function (pair) {
+        return put({
+          id: uid(),
+          name: file.name || '',
+          createdAt: new Date().toISOString(),
+          favorite: false,
+          size: pair[0].size,
+          blob: pair[0],
+          thumb: pair[1]
+        });
+      }).then(function () {
+        done++;
+        next(i + 1);
+      }).catch(function () {
+        failed++;
+        next(i + 1);
+      });
+    }
+    next(0);
+  }
+
+  function backup() {
+    if (!state.items.length) { toast('影集是空的'); return; }
+    busy(true, '正在打包…');
+    var payload = { version: 1, exportedAt: new Date().toISOString(), photos: [] };
+    var chain = Promise.resolve();
+
+    state.items.forEach(function (item) {
+      chain = chain.then(function () {
+        return blobToBase64(item.blob).then(function (data) {
+          payload.photos.push({
+            id: item.id, name: item.name, createdAt: item.createdAt,
+            favorite: !!item.favorite, size: item.size, type: 'image/jpeg', data: data
+          });
+        });
+      });
+    });
+
+    chain.then(function () {
+      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'album-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 1500);
+      busy(false);
+      toast('已导出 ' + payload.photos.length + ' 张，文件在「下载」里');
+    }).catch(function () {
+      busy(false);
+      toast('导出失败，可能是照片太多');
+    });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result).split(',')[1] || ''); };
+      reader.onerror = function () { reject(reader.error); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function base64ToBlob(data, type) {
+    var bin = atob(data);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: type || 'image/jpeg' });
+  }
+
+  function restore(file) {
+    busy(true, '正在读取备份…');
+    var reader = new FileReader();
+    reader.onload = function () {
+      var payload;
+      try { payload = JSON.parse(String(reader.result)); } catch (e) { busy(false); toast('备份文件读不出来'); return; }
+      if (!payload || !Array.isArray(payload.photos)) { busy(false); toast('这不是影集的备份文件'); return; }
+      var added = 0;
+      var chain = Promise.resolve();
+      payload.photos.forEach(function (photo) {
+        chain = chain.then(function () {
+          var blob = base64ToBlob(photo.data, photo.type);
+          return viaImg(blob).then(function (img) {
+            return shrink(img, THUMB_EDGE, 0.7);
+          }).then(function (thumb) {
+            return put({
+              id: photo.id || uid(),
+              name: photo.name || '',
+              createdAt: photo.createdAt || new Date().toISOString(),
+              favorite: !!photo.favorite,
+              size: blob.size,
+              blob: blob,
+              thumb: thumb
+            });
+          }).then(function () { added++; });
+        });
+      });
+      chain.then(function () {
+        busy(false);
+        return refresh().then(estimate).then(function () { toast('已恢复 ' + added + ' 张'); });
+      }).catch(function () {
+        busy(false);
+        toast('恢复中断，已导入 ' + added + ' 张');
+      });
+    };
+    reader.onerror = function () { busy(false); toast('备份文件读不出来'); };
+    reader.readAsText(file);
+  }
+
+  $('import').addEventListener('click', function () { $('picker').click(); });
+
+  function toggleSheet(on) { $('sheet').classList.toggle('on', on); }
+  $('more').addEventListener('click', function () { toggleSheet(!$('sheet').classList.contains('on')); });
+  $('sheet').addEventListener('click', function (e) {
+    var act = e.target.getAttribute && e.target.getAttribute('data-act');
+    if (!act) return;
+    toggleSheet(false);
+    if (act === 'backup') backup();
+    if (act === 'restore') $('restore').click();
+  });
+  document.addEventListener('click', function (e) {
+    if (!$('sheet').contains(e.target) && e.target !== $('more')) toggleSheet(false);
+  }, true);
+
+  $('picker').addEventListener('change', function (e) {
+    var files = e.target.files;
+    e.target.value = '';
+    importFiles(files);
+  });
+
+  $('restore').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (file) restore(file);
+  });
+
+  document.querySelectorAll('.chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('on'); });
+      chip.classList.add('on');
+      state.filter = chip.getAttribute('data-filter');
+      render();
+    });
+  });
+
+  $('vclose').addEventListener('click', closeViewer);
+  $('viewer').addEventListener('click', function (e) {
+    if (e.target === $('viewer') || e.target.classList.contains('stage')) closeViewer();
+  });
+
+  $('vfav').addEventListener('click', function () {
+    var item = currentItem();
+    if (!item) return;
+    item.favorite = !item.favorite;
+    put(item).then(function () {
+      $('vfav').textContent = item.favorite ? '★ 已收藏' : '☆ 收藏';
+      refresh();
+    });
+  });
+
+  $('vdel').addEventListener('click', function () {
+    var item = currentItem();
+    if (!item) return;
+    if (!confirm('删除这张照片？删掉就找不回来了')) return;
+    del(item.id).then(function () {
+      closeViewer();
+      refresh().then(estimate);
+      toast('已删除');
+    });
+  });
+
+  refresh().then(estimate).catch(function () {
+    $('grid').innerHTML = '<div class="empty"><b>存储不可用</b>浏览器禁用了本地数据库，无法保存照片</div>';
+  });
+})();
+</script>
+</body>
+</html>
