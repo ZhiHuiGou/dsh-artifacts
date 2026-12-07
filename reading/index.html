@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="robots" content="noindex, nofollow">
+<title>读书打卡</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --line:#252a35; --text:#e8ecf3; --muted:#8b94a7; --accent:#6ea8fe;
+  }
+  @media (prefers-color-scheme: light){
+    :root{--bg:#f4f6fa;--card:#fff;--line:#e3e8f0;--text:#131722;--muted:#697386;--accent:#2563eb}
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;
+    padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 88px)}
+  h1{font-size:22px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  input,button,textarea{font:inherit;color:inherit}
+  input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);outline:none}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  .btn{width:100%;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:600;margin-top:12px}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  li:last-child{border-bottom:0}
+  .muted{color:var(--muted);font-size:13px}
+  .empty{color:var(--muted);text-align:center;padding:24px 0;font-size:14px}
+  .del{border:0;background:none;color:var(--muted);font-size:13px;padding:4px 0 4px 8px}
+  footer{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);
+    text-align:center;color:var(--muted);font-size:12px;background:linear-gradient(180deg,transparent,var(--bg) 40%)}
+</style>
+</head>
+<body>
+  <h1>读书打卡</h1>
+  <div class="sub">数据保存在本机 · 断网可用</div>
+
+  <div class="card">
+    <input id="text" placeholder="输入一条，回车添加" autocomplete="off">
+    <button class="btn" id="add">添加</button>
+  </div>
+
+  <div class="card"><ul id="list"></ul></div>
+
+  <footer>读书打卡 · 2026-12-08</footer>
+
+<script>
+(function () {
+  var KEY = 'reading-items';
+  var $ = function (id) { return document.getElementById(id); };
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function save(items) { localStorage.setItem(KEY, JSON.stringify(items)); }
+
+  function render() {
+    var items = load();
+    var list = $('list');
+    list.innerHTML = '';
+    if (!items.length) { list.innerHTML = '<div class="empty">还没有内容</div>'; return; }
+    items.forEach(function (item) {
+      var li = document.createElement('li');
+      var span = document.createElement('span');
+      span.textContent = item.text;
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '删除';
+      del.addEventListener('click', function () {
+        save(load().filter(function (x) { return x.id !== item.id; }));
+        render();
+      });
+      li.appendChild(span); li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  function add() {
+    var text = $('text').value.trim();
+    if (!text) return;
+    var items = load();
+    items.unshift({ id: String(Date.now()), text: text, at: new Date().toISOString() });
+    save(items);
+    $('text').value = '';
+    render();
+  }
+
+  $('add').addEventListener('click', add);
+  $('text').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  render();
+})();
+</script>
+</body>
+</html>
