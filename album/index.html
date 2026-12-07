@@ -489,7 +489,7 @@
   }, true);
 
   $('picker').addEventListener('change', function (e) {
-    var files = e.target.files;
+    var files = Array.prototype.slice.call(e.target.files || []);
     e.target.value = '';
     importFiles(files);
   });
