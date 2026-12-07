@@ -445,7 +445,7 @@
           if (item) openViewer(item.id);
         }
       }
-      startAuto();
+      if (!$('viewer').classList.contains('on')) startAuto();
     }
 
     hero.addEventListener('pointerup', end);
