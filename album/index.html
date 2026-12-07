@@ -400,21 +400,41 @@
     });
 
     chain.then(function () {
-      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      var name = 'album-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      return saveText(name, JSON.stringify(payload)).then(function (where) {
+        busy(false);
+        toast('已导出 ' + payload.photos.length + ' 张 → ' + where);
+      });
+    }).catch(function (err) {
+      busy(false);
+      toast('导出失败：' + (err && err.message ? err.message : '可能是照片太多'));
+    });
+  }
+
+  /**
+   * WebView cannot honour <a download>: the APK shell exposes ShellBridge.saveText.
+   * In a plain browser this falls back to a normal download.
+   */
+  function saveText(name, text) {
+    if (window.ShellBridge && typeof window.ShellBridge.saveText === 'function') {
+      return new Promise(function (resolve, reject) {
+        var where = window.ShellBridge.saveText(name, text);
+        if (typeof where === 'string' && where.indexOf('ERROR') === 0) reject(new Error(where.replace(/^ERROR:\s*/, '')));
+        else resolve(where || '手机的下载目录');
+      });
+    }
+    return new Promise(function (resolve) {
+      var blob = new Blob([text], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'album-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = name;
       document.body.appendChild(a);
       a.click();
       setTimeout(function () {
         URL.revokeObjectURL(a.href);
         a.remove();
       }, 1500);
-      busy(false);
-      toast('已导出 ' + payload.photos.length + ' 张，文件在「下载」里');
-    }).catch(function () {
-      busy(false);
-      toast('导出失败，可能是照片太多');
+      resolve('浏览器的下载目录');
     });
   }
 
