@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="robots" content="noindex, nofollow">
+<title>账本 Lite</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --line:#252a35; --text:#e8ecf3; --muted:#8b94a7;
+    --accent:#6ea8fe; --danger:#f06a6a; --ok:#54c08a;
+  }
+  @media (prefers-color-scheme: light){
+    :root{--bg:#f4f6fa;--card:#fff;--line:#e3e8f0;--text:#131722;--muted:#697386;--accent:#2563eb;--danger:#d64545;--ok:#12855b}
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Noto Sans SC",sans-serif;
+    padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .total{display:flex;justify-content:space-between;align-items:flex-end}
+  .total b{font-size:32px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+  .total span{color:var(--muted);font-size:13px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+  input,select,button{font:inherit;color:inherit}
+  input,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);outline:none}
+  input:focus,select:focus{border-color:var(--accent)}
+  .row{display:flex;gap:10px}
+  .row>div{flex:1}
+  .btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:600}
+  .btn:active{transform:scale(.99)}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  li:last-child{border-bottom:0}
+  .li-main{min-width:0}
+  .li-title{display:flex;align-items:center;gap:8px}
+  .tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+  .li-date{font-size:12px;color:var(--muted);margin-top:2px}
+  .amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .amt.income{color:var(--ok)}
+  .del{border:0;background:transparent;color:var(--muted);font-size:13px;padding:4px 0 4px 8px}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:22px 0}
+  footer{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);
+    background:linear-gradient(180deg,transparent,var(--bg) 30%);text-align:center;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+  <h1>账本 Lite</h1>
+  <div class="sub">GitHub Pages 静态版 · 数据只存在本机浏览器</div>
+
+  <div class="card">
+    <div class="total"><b id="total">¥0.00</b><span id="range">本月支出</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="amount">金额</label>
+        <input id="amount" inputmode="decimal" placeholder="0.00" autocomplete="off">
+      </div>
+      <div>
+        <label for="kind">类型</label>
+        <select id="kind"><option value="expense">支出</option><option value="income">收入</option></select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="category">分类</label>
+        <select id="category">
+          <option>餐饮</option><option>交通</option><option>购物</option><option>日用</option>
+          <option>娱乐</option><option>住房</option><option>其他</option>
+        </select>
+      </div>
+      <div>
+        <label for="date">日期</label>
+        <input id="date" type="date">
+      </div>
+    </div>
+    <label for="merchant">商家 / 备注</label>
+    <input id="merchant" placeholder="例如 美团外卖" autocomplete="off">
+    <button class="btn" id="save">记一笔</button>
+  </div>
+
+  <div class="card">
+    <ul id="list"></ul>
+  </div>
+
+  <footer>dsh-gh-pages-artifacts 发布 · 断网也能用</footer>
+
+<script>
+(function(){
+  var KEY = 'ledger-lite-v1';
+  var $ = function(id){ return document.getElementById(id); };
+  var today = new Date().toISOString().slice(0,10);
+  $('date').value = today;
+
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ return []; } }
+  function save(items){ localStorage.setItem(KEY, JSON.stringify(items)); }
+
+  function money(n){ return '¥' + n.toFixed(2); }
+
+  function render(){
+    var items = load().slice().sort(function(a,b){ return (b.date + b.ts).localeCompare(a.date + a.ts); });
+    var now = new Date();
+    var monthKey = now.toISOString().slice(0,7);
+    var spent = items.filter(function(i){ return i.kind === 'expense' && i.date.slice(0,7) === monthKey; })
+                     .reduce(function(s,i){ return s + i.amount; }, 0);
+    $('total').textContent = money(spent);
+
+    var list = $('list');
+    list.innerHTML = '';
+    if (!items.length){
+      list.innerHTML = '<div class="empty">还没有记录，先记一笔</div>';
+      return;
+    }
+    items.forEach(function(item, idx){
+      var li = document.createElement('li');
+      var main = document.createElement('div');
+      main.className = 'li-main';
+      var title = document.createElement('div');
+      title.className = 'li-title';
+      var name = document.createElement('span');
+      name.textContent = item.merchant || item.category;
+      var tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = item.category;
+      title.appendChild(name); title.appendChild(tag);
+      var date = document.createElement('div');
+      date.className = 'li-date';
+      date.textContent = item.date;
+      main.appendChild(title); main.appendChild(date);
+
+      var amount = document.createElement('div');
+      amount.className = 'amt' + (item.kind === 'income' ? ' income' : '');
+      amount.textContent = (item.kind === 'income' ? '+' : '-') + money(item.amount);
+
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '删除';
+      del.addEventListener('click', function(){
+        var all = load().filter(function(x){ return x.id !== item.id; });
+        save(all); render();
+      });
+
+      li.appendChild(main); li.appendChild(amount); li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  $('save').addEventListener('click', function(){
+    var amount = parseFloat($('amount').value);
+    if (!isFinite(amount) || amount <= 0){ $('amount').focus(); return; }
+    var items = load();
+    items.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2,7),
+      amount: Math.round(amount * 100) / 100,
+      kind: $('kind').value,
+      category: $('category').value,
+      date: $('date').value || today,
+      merchant: $('merchant').value.trim(),
+      ts: String(Date.now())
+    });
+    save(items);
+    $('amount').value = ''; $('merchant').value = '';
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

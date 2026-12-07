@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "artifacts": {
+    "ledger-lite": {
+      "id": "ledger-lite",
+      "title": "账本 Lite（静态验证版）",
+      "kind": "html",
+      "description": "记账演示：静态页面 + localStorage，用于验证 GitHub Pages 发布与 APK 套壳链路。",
+      "createdAt": "2026-12-07T16:20:20.385Z",
+      "updatedAt": "2026-12-07T16:20:20.385Z",
+      "rev": 1,
+      "files": [
+        "index.html"
+      ]
+    }
+  },
+  "tombstones": []
+}
