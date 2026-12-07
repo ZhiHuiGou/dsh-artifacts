@@ -159,7 +159,7 @@
   var DB_NAME = 'album';
   var STORE = 'photos';
   var MAX_EDGE = 2400;
-  var THUMB_EDGE = 420;
+  var THUMB_EDGE = 900;
 
   var $ = function (id) { return document.getElementById(id); };
   var dbPromise = null;
@@ -555,7 +555,7 @@
       busy(true, '正在处理 ' + (i + 1) + '/' + list.length);
       var file = list[i];
       readAsImage(file).then(function (source) {
-        return Promise.all([shrink(source, MAX_EDGE, 0.86), shrink(source, THUMB_EDGE, 0.7)]);
+        return Promise.all([shrink(source, MAX_EDGE, 0.86), shrink(source, THUMB_EDGE, 0.72)]);
       }).then(function (pair) {
         return put({
           id: uid(),
@@ -662,7 +662,7 @@
         chain = chain.then(function () {
           var blob = base64ToBlob(photo.data, photo.type);
           return viaImg(blob).then(function (img) {
-            return shrink(img, THUMB_EDGE, 0.7);
+            return shrink(img, THUMB_EDGE, 0.72);
           }).then(function (thumb) {
             return put({
               id: photo.id || uid(),
