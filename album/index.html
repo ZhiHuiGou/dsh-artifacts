@@ -23,6 +23,33 @@
   header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
   h1{font-size:24px;margin:0;letter-spacing:-.4px}
   .stats{color:var(--muted);font-size:12px;text-align:right;line-height:1.4}
+  .hero{position:relative;margin:0 0 14px;border-radius:20px;overflow:hidden;
+    background:var(--panel);box-shadow:0 10px 30px -18px rgba(0,0,0,.7);touch-action:pan-y;user-select:none}
+  .hero .track{display:flex;transition:transform .45s cubic-bezier(.22,.61,.36,1);will-change:transform}
+  .hero .slide{position:relative;flex:0 0 100%;aspect-ratio:4/3;max-height:340px;background:var(--panel)}
+  .hero .slide img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+  .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15) 0%,rgba(0,0,0,0) 35%,rgba(0,0,0,.62) 100%);pointer-events:none}
+  .hero .cap{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;
+    align-items:flex-end;color:#fff;pointer-events:none}
+  .hero .cap .when{font-size:13px;opacity:.9;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+  .hero .cap .name{font-size:17px;font-weight:600;letter-spacing:-.2px;text-shadow:0 1px 8px rgba(0,0,0,.5);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%}
+  .hero .cap .star{font-size:14px;color:var(--gold)}
+  .hero .badge{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.42);backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);color:#fff;font-size:11px;padding:4px 10px;border-radius:999px;letter-spacing:.4px}
+  .hero .dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;z-index:2}
+  .hero .dots button{width:6px;height:6px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.42);
+    transition:width .25s,background .25s}
+  .hero .dots button.on{width:18px;background:#fff}
+  .hero .empty{flex:0 0 100%;aspect-ratio:4/3;max-height:340px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:8px;color:var(--muted);font-size:14px;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(110,168,254,.14),transparent 70%)}
+  .hero .empty b{color:var(--text);font-size:16px}
+  .section{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 10px}
+  .section h2{font-size:14px;font-weight:600;margin:0;color:var(--muted);letter-spacing:.3px}
+  .section span{font-size:12px;color:var(--muted)}
+  .cell{animation:pop .35s ease both}
+  @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
   .chips{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
   .chip{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--line);
@@ -81,6 +108,13 @@
       <div class="stats" id="stats">—</div>
     </div>
   </header>
+
+  <section class="hero" id="hero" aria-label="轮播">
+    <div class="track" id="track"></div>
+    <div class="dots" id="dots"></div>
+  </section>
+
+  <div class="section"><h2>全部照片</h2><span id="count"></span></div>
 
   <div class="chips">
     <button class="chip on" data-filter="all">全部</button>
@@ -263,12 +297,169 @@
     $('stats').textContent = parts.join(' · ');
   }
 
+  var carousel = { index: 0, timer: null, slides: [] };
+
+  function featuredItems() {
+    var sorted = state.items.slice().sort(function (a, b) { return b.createdAt.localeCompare(a.createdAt); });
+    var favs = sorted.filter(function (i) { return i.favorite; });
+    return (favs.length ? favs : sorted).slice(0, 8);
+  }
+
+  function buildHero() {
+    var hero = $('hero');
+    var track = $('track');
+    var dots = $('dots');
+    var items = featuredItems();
+    carousel.slides = items;
+    carousel.index = 0;
+    stopAuto();
+    track.style.transition = 'none';
+    track.style.transform = 'translate3d(0,0,0)';
+    track.innerHTML = '';
+    dots.innerHTML = '';
+
+    var badge = hero.querySelector('.badge');
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.className = 'badge';
+      hero.appendChild(badge);
+    }
+    badge.style.display = items.length ? '' : 'none';
+    badge.textContent = state.items.some(function (i) { return i.favorite; }) ? '精选' : '最近';
+
+    if (!items.length) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.innerHTML = '<b>这里会有轮播</b>导入照片后自动轮播最近的照片';
+      track.appendChild(empty);
+      return;
+    }
+
+    items.forEach(function (item) {
+      var slide = document.createElement('div');
+      slide.className = 'slide';
+      var img = document.createElement('img');
+      img.src = trackUrl(URL.createObjectURL(item.thumb || item.blob));
+      img.alt = item.name || '';
+      slide.appendChild(img);
+      var shade = document.createElement('div');
+      shade.className = 'shade';
+      slide.appendChild(shade);
+      var cap = document.createElement('div');
+      cap.className = 'cap';
+      var left = document.createElement('div');
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = item.name ? item.name.replace(/\.[^.]+$/, '') : '未命名照片';
+      var when = document.createElement('div');
+      when.className = 'when';
+      when.textContent = fmtDate(item.createdAt).slice(0, 10);
+      left.appendChild(name);
+      left.appendChild(when);
+      cap.appendChild(left);
+      if (item.favorite) {
+        var star = document.createElement('div');
+        star.className = 'star';
+        star.textContent = '★ 收藏';
+        cap.appendChild(star);
+      }
+      slide.appendChild(cap);
+      track.appendChild(slide);
+    });
+
+    items.forEach(function (_, i) {
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', '第 ' + (i + 1) + ' 张');
+      dot.addEventListener('click', function (e) {
+        e.stopPropagation();
+        goTo(i, true);
+      });
+      dots.appendChild(dot);
+    });
+
+    goTo(0, false);
+    startAuto();
+  }
+
+  function goTo(i, user) {
+    var n = carousel.slides.length;
+    if (!n) return;
+    carousel.index = ((i % n) + n) % n;
+    var track = $('track');
+    track.style.transition = '';
+    track.style.transform = 'translate3d(' + (-carousel.index * 100) + '%,0,0)';
+    var dots = $('dots').children;
+    for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === carousel.index);
+    if (user) startAuto();
+  }
+
+  function startAuto() {
+    stopAuto();
+    if (carousel.slides.length < 2) return;
+    carousel.timer = setInterval(function () {
+      if (document.hidden) return;
+      goTo(carousel.index + 1, false);
+    }, 4500);
+  }
+
+  function stopAuto() {
+    if (carousel.timer) { clearInterval(carousel.timer); carousel.timer = null; }
+  }
+
+  function bindHeroGestures() {
+    var hero = $('hero');
+    var track = $('track');
+    var startX = 0;
+    var moved = 0;
+    var active = false;
+
+    hero.addEventListener('pointerdown', function (e) {
+      if (!carousel.slides.length) return;
+      if (e.target.closest && e.target.closest('.dots')) return;
+      active = true;
+      startX = e.clientX;
+      moved = 0;
+      stopAuto();
+      track.style.transition = 'none';
+    });
+
+    hero.addEventListener('pointermove', function (e) {
+      if (!active) return;
+      moved = e.clientX - startX;
+      track.style.transform = 'translate3d(calc(' + (-carousel.index * 100) + '% + ' + moved + 'px),0,0)';
+    });
+
+    function end() {
+      if (!active) return;
+      active = false;
+      track.style.transition = '';
+      if (moved < -45) {
+        goTo(carousel.index + 1, true);
+      } else if (moved > 45) {
+        goTo(carousel.index - 1, true);
+      } else {
+        goTo(carousel.index, false);
+        if (Math.abs(moved) < 8) {
+          var item = carousel.slides[carousel.index];
+          if (item) openViewer(item.id);
+        }
+      }
+      startAuto();
+    }
+
+    hero.addEventListener('pointerup', end);
+    hero.addEventListener('pointercancel', end);
+  }
+
   function render() {
     var grid = $('grid');
     releaseUrls();
     grid.innerHTML = '';
     var list = state.items.slice().sort(function (a, b) { return b.createdAt.localeCompare(a.createdAt); });
     if (state.filter === 'fav') list = list.filter(function (i) { return i.favorite; });
+
+    $('count').textContent = state.items.length ? state.items.length + ' 张' : '';
 
     if (!list.length) {
       var empty = document.createElement('div');
@@ -278,9 +469,10 @@
         : '<b>影集还是空的</b>点下面的「导入照片」，从相册里挑几张';
       grid.appendChild(empty);
     } else {
-      list.forEach(function (item) {
+      list.forEach(function (item, index) {
         var cell = document.createElement('div');
         cell.className = 'cell';
+        cell.style.animationDelay = Math.min(index * 18, 240) + 'ms';
         var img = document.createElement('img');
         img.loading = 'lazy';
         img.src = trackUrl(URL.createObjectURL(item.thumb || item.blob));
@@ -297,6 +489,7 @@
       });
     }
     updateStats();
+    buildHero();
   }
 
   var viewer = { id: null };
@@ -312,10 +505,12 @@
     $('vmeta').textContent = fmtDate(item.createdAt) + ' · ' + fmtBytes(item.size);
     $('vfav').textContent = item.favorite ? '★ 已收藏' : '☆ 收藏';
     $('viewer').classList.add('on');
+    stopAuto();
   }
 
   function closeViewer() {
     $('viewer').classList.remove('on');
+    startAuto();
     $('vimg').removeAttribute('src');
     viewer.id = null;
   }
@@ -555,6 +750,7 @@
     });
   });
 
+  bindHeroGestures();
   refresh().then(estimate).catch(function () {
     $('grid').innerHTML = '<div class="empty"><b>存储不可用</b>浏览器禁用了本地数据库，无法保存照片</div>';
   });
