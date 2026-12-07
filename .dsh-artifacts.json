@@ -19,8 +19,8 @@
       "kind": "html",
       "description": "读书打卡：静态页面，数据保存在本机。",
       "createdAt": "2026-12-07T16:24:23Z",
-      "updatedAt": "2026-12-07T16:24:23Z",
-      "rev": 1,
+      "updatedAt": "2026-12-07T16:24:32Z",
+      "rev": 2,
       "files": [
         "index.html"
       ]
